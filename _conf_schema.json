@@ -1,0 +1,40 @@
+{
+  "enabled": {
+    "type": "bool", "default": true, "description": "启用拒答检测",
+    "hint": "选择备用模型后，生效范围内的聊天会等待完整回复再发送，不逐字输出。"
+  },
+  "backup_provider": {
+    "type": "string", "default": "", "_special": "select_provider", "description": "指定备用模型",
+    "hint": "请选择不同于主模型的聊天提供商。命中时会将人格、对话历史、本轮输入和附件交给该提供商。留空不生效。"
+  },
+  "private_enabled": {
+    "type": "bool", "default": true, "description": "私聊启用"
+  },
+  "group_enabled": {
+    "type": "bool", "default": true, "description": "群聊启用"
+  },
+  "builtin_rules": {
+    "type": "bool", "default": true, "description": "使用内置拒答规则",
+    "hint": "原生聊天首次收到 Error code: 400 时直接调用指定模型，跳过后续内置备用模型。正常聊天提到错误码或后台插件报错不触发。"
+  },
+  "custom_patterns": {
+    "type": "list", "default": [], "description": "自定义拒答正则",
+    "hint": "每项一条，命中任意一条即触发。忽略大小写，跳过常见的代码和引用示例。例如：我暂时不方便讨论这个话题"
+  },
+  "exclude_patterns": {
+    "type": "list", "default": [], "description": "自定义排除规则",
+    "hint": "每项一条正则。匹配原始正文时跳过整条回复，优先于所有拒答规则。"
+  },
+  "timeout_seconds": {
+    "type": "int", "default": 60, "description": "备用模型超时时间（秒）",
+    "hint": "1 至 300 秒。超时或无有效回复时保留原文。"
+  },
+  "duplicate_notice": {
+    "type": "bool", "default": true, "description": "重复回复提示",
+    "hint": "当指定模型的正文被输出增强 v2.3.3 去重清空时，显示一句提示。不重发原文，不再次调用模型。"
+  },
+  "debug": {
+    "type": "bool", "default": false, "description": "调试日志",
+    "hint": "记录匹配状态、规则编号、目标提供商前缀与耗时；发送前若消息链为空会另记状态，不记录聊天正文。"
+  }
+}
