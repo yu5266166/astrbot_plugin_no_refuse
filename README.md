@@ -12,13 +12,33 @@
 
 **QQ 交流群：1098066657**
 
-[![Version](https://img.shields.io/badge/version-v1.0.10-287c78?style=flat-square)](CHANGELOG.md) [![AstrBot](https://img.shields.io/badge/AstrBot-%3E%3D4.30.4%20%3C5-52646f?style=flat-square)](https://github.com/AstrBotDevs/AstrBot) [![License](https://img.shields.io/badge/license-MIT-287c78?style=flat-square)](LICENSE) [![QQ Group](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-1098066657-267ac3?style=flat-square)](#交流与反馈)
+[![Version](https://img.shields.io/badge/version-v1.1.2-287c78?style=flat-square)](CHANGELOG.md) [![AstrBot](https://img.shields.io/badge/AstrBot-%3E%3D4.30.4%20%3C5-52646f?style=flat-square)](https://github.com/AstrBotDevs/AstrBot) [![License](https://img.shields.io/badge/license-MIT-287c78?style=flat-square)](LICENSE) [![QQ Group](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-1098066657-267ac3?style=flat-square)](#交流与反馈)
 
 [功能亮点](#功能亮点) · [安装与配置](#安装与配置) · [规则示例](#规则示例) · [隐私与兼容性](#隐私与兼容性) · [常见问题](#常见问题) · [更新日志](CHANGELOG.md) · [交流与反馈](#交流与反馈)
 
 </div>
 
 **实际效果取决于回复模型和下游插件。** 推荐在本地部署 **Abliterated** 聊天模型，也可以使用其他可信的聊天模型。插件不修改模型的安全策略，不能保证每次都能生成或送达回复。
+
+<details>
+<summary><strong>支持 10 个平台</strong>（点击展开）</summary>
+
+| 平台 | AstrBot 适配器标识 |
+|---|---|
+| QQ（OneBot v11） | `aiocqhttp` |
+| QQ 官方机器人平台 | `qq_official` |
+| QQ 官方机器人平台（Webhook） | `qq_official_webhook` |
+| Telegram | `telegram` |
+| 企业微信应用 | `wecom` |
+| 企业微信智能机器人 | `wecom_ai_bot` |
+| 个人微信 | `weixin_oc` |
+| 飞书 | `lark` |
+| 钉钉 | `dingtalk` |
+| KOOK | `kook` |
+
+插件只处理进入 AstrBot 内置聊天流程的用户消息。各平台可用的私聊、群聊及附件类型取决于对应适配器和机器人权限。
+
+</details>
 
 ## 功能亮点
 
@@ -43,7 +63,7 @@
 
 ## 安装与配置
 
-[插件市场](https://cloud.astrbot.app/plugin/yu5266166/astrbot_plugin_no_refuse) · [GitHub 仓库](https://github.com/yu5266166/astrbot_plugin_no_refuse) · [下载 v1.0.10 安装包](https://github.com/yu5266166/astrbot_plugin_no_refuse/releases/download/v1.0.10/astrbot_plugin_no_refuse-1.0.10.zip)
+[插件市场](https://cloud.astrbot.app/plugin/yu5266166/astrbot_plugin_no_refuse) · [GitHub 仓库](https://github.com/yu5266166/astrbot_plugin_no_refuse) · [下载 v1.1.2 安装包](https://github.com/yu5266166/astrbot_plugin_no_refuse/releases/download/v1.1.2/astrbot_plugin_no_refuse-1.1.2.zip)
 
 1. 使用 AstrBot `>=4.30.4,<5` 和内置 `astrbot` 运行时。先在模型提供商页面配置并启用两个不同的聊天提供商，一个用于日常聊天，另一个用于本轮重新回答。
 2. 在插件市场搜索「让Ai不再拒绝」安装，或在插件管理里上传上方 ZIP。确认目标机器人的插件白名单允许本插件运行。

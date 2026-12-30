@@ -2,7 +2,18 @@ name: astrbot_plugin_no_refuse
 display_name: 让Ai不再拒绝
 author: 黎漫漫
 repo: https://github.com/yu5266166/astrbot_plugin_no_refuse
-version: 1.0.10
+version: 1.1.2
+support_platforms:
+  - aiocqhttp
+  - qq_official
+  - qq_official_webhook
+  - telegram
+  - wecom
+  - wecom_ai_bot
+  - weixin_oc
+  - lark
+  - dingtalk
+  - kook
 astrbot_version: ">=4.30.4,<5"
 logo: logo.png
 category: ai_context
