@@ -2,7 +2,7 @@ name: astrbot_plugin_no_refuse
 display_name: 让Ai不再拒绝
 author: 黎漫漫
 repo: https://github.com/yu5266166/astrbot_plugin_no_refuse
-version: 1.1.2
+version: 1.1.3
 support_platforms:
   - aiocqhttp
   - qq_official
@@ -17,6 +17,6 @@ support_platforms:
 astrbot_version: ">=4.30.4,<5"
 logo: logo.png
 category: ai_context
-desc: 当Ai在聊天中遇到模型拒答或报错 400 时，仅在本轮对话中调用一次指定的Abliterated聊天模型，确保顺利回复，不让聊天受任何阻拦，且不修改主模型设置。
-short_desc: 聊天拒答或报错 400 时，单次调用指定回复模型，不修改主模型设置。
-tags: [AI 对话, 拒答检测, 回复模型, Abliterated, 本地模型, 角色扮演, 人格, 多模型]
+desc: 当主模型在私聊或群聊中拒答，或聊天请求返回 HTTP 400 时，插件会将本轮输入和对话上下文交给指定回复模型再尝试一次，不修改主模型设置。
+short_desc: 主模型拒答或聊天请求返回 HTTP 400 时，仅本轮调用一次指定回复模型。
+tags: [AI 对话, 拒答检测, 回复模型, 本地模型, 角色扮演, 人格, 多模型]

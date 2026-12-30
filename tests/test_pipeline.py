@@ -526,9 +526,12 @@ class PipelineTest(unittest.IsolatedAsyncioTestCase):
         schema = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(schema["enabled"]["description"], "启用Ai拒答检测")
         provider = schema["backup_provider"]
-        self.assertEqual(provider["description"], "指定回复模型")
+        self.assertEqual(
+            provider["description"], "指定回复模型（最好是本地模型，你懂的）"
+        )
         self.assertEqual(provider["_special"], "select_provider")
-        self.assertIn("Abliterated", provider["hint"])
+        self.assertTrue(provider["obvious_hint"])
+        self.assertIn("人格、历史、本轮输入及附件", provider["hint"])
         self.assertEqual(
             schema["timeout_seconds"]["description"], "回复模型超时时间（秒）"
         )

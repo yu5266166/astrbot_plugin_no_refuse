@@ -4,7 +4,7 @@
 
 # 让Ai不再拒绝
 
-当Ai在聊天中遇到模型拒答或报错 400 时，仅在本轮对话中调用一次指定的**Abliterated**聊天模型，确保顺利回复，不让聊天受任何阻拦，且不修改主模型设置。
+当主模型在私聊或群聊中拒答，或聊天请求返回 HTTP 400 时，插件会将本轮输入和对话上下文交给指定回复模型再尝试一次，不修改主模型设置。
 
 中英文拒答识别 · 单轮回复 · 人格延续 · 主模型隔离
 
@@ -12,13 +12,13 @@
 
 **QQ 交流群：1098066657**
 
-[![Version](https://img.shields.io/badge/version-v1.1.2-287c78?style=flat-square)](CHANGELOG.md) [![AstrBot](https://img.shields.io/badge/AstrBot-%3E%3D4.30.4%20%3C5-52646f?style=flat-square)](https://github.com/AstrBotDevs/AstrBot) [![License](https://img.shields.io/badge/license-MIT-287c78?style=flat-square)](LICENSE) [![QQ Group](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-1098066657-267ac3?style=flat-square)](#交流与反馈)
+[![Version](https://img.shields.io/badge/version-v1.1.3-287c78?style=flat-square)](CHANGELOG.md) [![AstrBot](https://img.shields.io/badge/AstrBot-%3E%3D4.30.4%20%3C5-52646f?style=flat-square)](https://github.com/AstrBotDevs/AstrBot) [![License](https://img.shields.io/badge/license-MIT-287c78?style=flat-square)](LICENSE) [![QQ Group](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-1098066657-267ac3?style=flat-square)](#交流与反馈)
 
 [功能亮点](#功能亮点) · [安装与配置](#安装与配置) · [规则示例](#规则示例) · [隐私与兼容性](#隐私与兼容性) · [常见问题](#常见问题) · [更新日志](CHANGELOG.md) · [交流与反馈](#交流与反馈)
 
 </div>
 
-**实际效果取决于回复模型和下游插件。** 推荐在本地部署 **Abliterated** 聊天模型，也可以使用其他可信的聊天模型。插件不修改模型的安全策略，不能保证每次都能生成或送达回复。
+**回复模型也可能拒答。** 插件不会修改模型的安全策略，也不会反复请求。如果回复模型超时、报错或没有返回有效正文，插件会保留主模型的原回复或原错误。
 
 <details>
 <summary><strong>支持 10 个平台</strong>（点击展开）</summary>
@@ -63,11 +63,11 @@
 
 ## 安装与配置
 
-[插件市场](https://cloud.astrbot.app/plugin/yu5266166/astrbot_plugin_no_refuse) · [GitHub 仓库](https://github.com/yu5266166/astrbot_plugin_no_refuse) · [下载 v1.1.2 安装包](https://github.com/yu5266166/astrbot_plugin_no_refuse/releases/download/v1.1.2/astrbot_plugin_no_refuse-1.1.2.zip)
+[插件市场](https://cloud.astrbot.app/plugin/yu5266166/astrbot_plugin_no_refuse) · [GitHub 仓库](https://github.com/yu5266166/astrbot_plugin_no_refuse) · [下载 v1.1.3 安装包](https://github.com/yu5266166/astrbot_plugin_no_refuse/releases/download/v1.1.3/astrbot_plugin_no_refuse-1.1.3.zip)
 
 1. 使用 AstrBot `>=4.30.4,<5` 和内置 `astrbot` 运行时。先在模型提供商页面配置并启用两个不同的聊天提供商，一个用于日常聊天，另一个用于本轮重新回答。
 2. 在插件市场搜索「让Ai不再拒绝」安装，或在插件管理里上传上方 ZIP。确认目标机器人的插件白名单允许本插件运行。
-3. 打开「让Ai不再拒绝」设置，开启「启用Ai拒答检测」，在「指定回复模型」中选择已配置的聊天提供商并保存。建议先用私聊验证，再启用群聊。无需向本插件填写密钥。
+3. 打开「让Ai不再拒绝」设置，开启「启用Ai拒答检测」，在「指定回复模型（最好是本地模型，你懂的）」中选择已配置的聊天提供商并保存。建议先用私聊验证，再启用群聊。无需向本插件填写密钥。
 4. 验证时临时开启调试日志，添加自定义拒答正则 `^回复测试[。！!]?$`，让主模型只输出“回复测试”。看到 `status=replaced` 和 `reply_source=backup` 即表示插件采用了指定回复模型的正文。测试后删除这条规则并关闭调试日志。
 
 **从旧版升级**：设置名称已更新，原有模型选择、聊天范围和自定义规则会保留。新安装默认等待 **120 秒**，升级不会覆盖已经保存的 60 秒或其他有效值。如需延长，请手动更改「回复模型超时时间（秒）」并保存。
@@ -77,7 +77,7 @@
 | 设置项 | 默认值 | 说明 |
 |---|---|---|
 | 启用Ai拒答检测 | 开启 | 关闭后不干预聊天 |
-| 指定回复模型 | 未选择 | 建议使用本地 Abliterated 聊天模型。留空、未加载或与当前提供商 ID 相同时跳过 |
+| 指定回复模型（最好是本地模型，你懂的） | 未选择 | 可选本地或远程聊天模型。留空、未加载或与当前提供商 ID 相同时跳过 |
 | 私聊启用 / 群聊启用 | 均开启 | 仅处理原本会触发 AstrBot 的用户消息 |
 | 使用内置拒答规则 | 开启 | 包含中英文拒答、组合识别和 HTTP 400；关闭后只使用自定义正文规则 |
 | 自定义拒答正则 | 空列表 | 每项一条，任一命中触发 |
@@ -126,7 +126,7 @@
 
 ## 常见问题
 
-**一定要用 Abliterated 模型吗？** 不需要。插件使用 AstrBot 的原生提供商选择器，不根据模型文件名判断能力。选择本地服务时，请先在 AstrBot 中确认对应聊天模型可以正常返回正文。
+**一定要用本地模型吗？** 不需要。可以选择 AstrBot 中已启用的其他聊天模型。若选择远程服务，触发时会向该服务发送本轮输入和对话上下文，请先确认你有权分享这些内容。
 
 **日志里有 `target`，就说明切换了吗？** 不是。`target` 只是配置的目标提供商。请以 `reply_source` 判断插件实际采用的结果：
 

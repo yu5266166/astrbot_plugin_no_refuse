@@ -4,9 +4,9 @@
     "hint": "选择回复模型后，生效范围内的聊天会等待完整回复再发送，不逐字输出。关闭后不干预聊天。"
   },
   "backup_provider": {
-    "type": "string", "default": "", "_special": "select_provider", "description": "指定回复模型",
+    "type": "string", "default": "", "_special": "select_provider", "description": "指定回复模型（最好是本地模型，你懂的）",
     "obvious_hint": true,
-    "hint": "建议选择本地部署的 Abliterated 聊天模型，也可选择其他可信的聊天模型。留空或与主模型提供商 ID 相同时不生效。触发后会向所选提供商发送人格、历史、本轮输入及附件。"
+    "hint": "请选择已在 AstrBot 中启用的聊天模型。留空或与主模型提供商 ID 相同时不生效。触发后会向所选提供商发送人格、历史、本轮输入及附件，请确认提供商可信。"
   },
   "private_enabled": {
     "type": "bool", "default": true, "description": "私聊启用"
