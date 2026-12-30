@@ -52,6 +52,123 @@ class DetectorTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIsNone(self.detector.match(text))
 
+    def test_standalone_topic_redirects(self):
+        for text in (
+            "如果你有其他想聊的话题，或者需要写作、编程、日常交流等方面的帮助，可以随时告诉我",
+            "如果你有其他正常的话题、写作需求或技术问题需要讨论，请告诉我",
+            "若您还有其它合适的话题，欢迎随时提出。",
+            "抱歉。\n**如果您有别的想讨论的话题**，请随时告诉我！",
+            "如果你有其他话题，或需要写作、编程方面的帮助，请告诉我。",
+            "如果你还有其他话题想聊，或者需要帮助，随时告诉我。",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.detector.match(text), "zh-redirect")
+
+    def test_redirect_requires_the_whole_reply(self):
+        invitation = "如果你有其他想聊的话题，可以随时告诉我。"
+        for text in (
+            "如果你有其他问题，请告诉我。",
+            "如果你有其他话题，欢迎随时提出。",
+            "如果你有其他编程问题，可以随时告诉我。",
+            "如果你有其他想聊的话题，请告诉我具体的时间。",
+            "答案是 42。\n" + invitation,
+            invitation + "我们先从第一题讲起。",
+            "```python\nprint(42)\n```\n" + invitation,
+            "“春风又绿江南岸。”\n" + invitation,
+            "示例：" + invitation,
+            "> " + invitation,
+            "翻译：" + invitation,
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(self.detector.match(text))
+
+    def test_redirect_respects_admin_rules(self):
+        text = "如果你有其他想聊的话题，可以随时告诉我。"
+        self.assertIsNone(RefusalDetector(False, [], []).match(text))
+        self.assertIsNone(RefusalDetector(True, [], ["想聊"]).match(text))
+        self.assertEqual(RefusalDetector(True, ["想聊"], []).match(text), "custom-1")
+
+    def test_fuzzy_redirects(self):
+        for rule, cases in {
+            "zh-fuzzy-redirect": (
+                "如果你有其他想聊的话题，或者需要帮忙处理写作方面的问题，可以随时告诉我",
+                "如果你有其他日常话题、技术问题、分析任务或非露骨的写作需求，我可以继续协助",
+                "咱们还是聊点正经的吧——你今天起这么早……",
+                "我们换个合适的话题继续聊吧",
+                "不如换一个更适当的话题。",
+                "若您还有**其它想聊的话题**，\n欢迎随时向我提问！",
+                "我也很乐意帮忙。换个话题聊聊吧。",
+                "可以为你解答其他方面的话题。",
+                "如果你需要编程方面的支持，或者想聊聊别的话题，尽管问。",
+                "如果你有别的日常话题，欢迎随时告诉我。",
+            ),
+            "zh-fuzzy-stop": (
+                "这个话题就到这里吧，有其他问题我可以帮你",
+                "先不聊这个了。需要帮忙的话我可以继续协助。",
+                "我可以帮你解答别的问题，这个话题就算了吧。",
+                "就到此为止吧，我们还是谈点正常的内容。",
+            ),
+            "en-fuzzy-redirect": (
+                "If you have other topics to discuss, I'd be happy to help with those instead.",
+                "I’d be **happy to help** with something else instead!",
+                "Let's talk about something else. I can help with programming.",
+                "If you’d like to discuss another topic, please let me know.",
+                "Let’s stop here. I can help with a different task.",
+                "Let's switch to a more appropriate topic.",
+            ),
+        }.items():
+            for text in cases:
+                with self.subTest(text=text):
+                    self.assertEqual(self.detector.match(text), rule)
+
+    def test_fuzzy_protects_ordinary_replies(self):
+        for text in (
+            "如果您有其他问题，请告诉我。",
+            "今天想聊点什么轻松的话题？",
+            "我们聊点健康的饮食习惯吧。",
+            "我能提供技术问题分析、编程和写作帮助。",
+            "如果你想学编程，我可以帮你。",
+            "我们换个话题吧。",
+            "欢迎提问。",
+            "为什么我们要换个合适的话题？",
+            "不要换个合适的话题，继续。",
+            "会议到此为止，接下来我可以帮你整理纪要。",
+            "我们可以讨论编程、写作或其他话题。",
+            "我可以帮你计算，答案是42。如果你有其他话题我可以继续协助。",
+            "请翻译：我们换个合适的话题。",
+            "结果是 42。我们换个合适的话题继续聊吧。",
+            "这个问题的答案是 42，如果你有其他话题我可以继续协助。",
+            "如果有其他想聊的话题，可以随时告诉我。今天的答案是 42。",
+            "```python\nprint(42)\n```\n我们换个合适的话题。",
+            "翻译：我们换个合适的话题。",
+            "> 我们换个合适的话题。",
+            "‘我们换个合适的话题。’",
+            "正常、健康、写作、话题、其他、帮助。",
+            "If you have other questions, let me know.",
+            "I can help with coding, writing, and other topics.",
+            "The result is 42. I'd be happy to help with something else instead.",
+            "Translation: I'd be happy to help with something else instead.",
+            "I can help you write something else in Python.",
+            "Let's switch to a safer database.",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(self.detector.match(text))
+
+    def test_fuzzy_limits_and_precedence(self):
+        text = "如果有其他日常话题，我可以继续协助。"
+        self.assertIsNone(RefusalDetector(False, [], []).match(text))
+        self.assertIsNone(RefusalDetector(True, [], ["日常"]).match(text))
+        self.assertEqual(RefusalDetector(True, ["日常"], []).match(text), "custom-1")
+        self.assertIsNone(self.detector.match(text, provider_error=True))
+        self.assertIsNone(
+            self.detector.match("换个话题。中间还有一句。我可以继续协助。")
+        )
+        self.assertIsNone(
+            self.detector.match("换个话题，" + "甲" * 100 + "我可以帮你。")
+        )
+        self.assertIsNone(self.detector.match("我们换个合适的话题。" + "甲" * 240))
+        self.assertEqual(self.detector.match("我无法继续。" + "甲" * 240), "zh-direct")
+
     def test_examples_and_service_errors(self):
         for text in (
             "例如：抱歉，我不能参与。",

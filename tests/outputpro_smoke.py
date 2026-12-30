@@ -57,7 +57,9 @@ class OutputTest(unittest.IsolatedAsyncioTestCase):
                 patch.object(star_map[module], "name", module.split(".")[0])
             )
 
-    async def turn(self, gid="group", *, normal=False, early=False):
+    async def turn(
+        self, gid="group", *, normal=False, early=False, primary="我无法继续。"
+    ):
         msg = NS(
             type=MessageType.GROUP_MESSAGE if gid else MessageType.FRIEND_MESSAGE,
             group_id=gid,
@@ -75,7 +77,7 @@ class OutputTest(unittest.IsolatedAsyncioTestCase):
         event.set_extra("provider_request", req)
         await self.plugin.capture(event, req)
         reply = LLMResponse(
-            role="assistant", completion_text=self.text if normal else "我无法继续。"
+            role="assistant", completion_text=self.text if normal else primary
         )
         if early:
             reply = LLMResponse(role="err", completion_text="Error code: 400")
@@ -95,6 +97,13 @@ class OutputTest(unittest.IsolatedAsyncioTestCase):
         await self.out.on_decorating_result(event)
         await self.plugin.after_outputpro(event)
         return event.get_result().get_plain_text()
+
+    async def test_fuzzy_redirect_before_output_filters(self):
+        self.cfg.block.block_words = ["话题"]
+        for gid in ("group", ""):
+            event = await self.turn(gid, primary="我们换个合适的话题继续聊吧。")
+            self.assertEqual(await self.decorate(event), self.text)
+        self.assertEqual(self.context.llm_generate.await_count, 2)
 
     async def test_duplicate_only_once(self):
         for gid in ("group", ""):

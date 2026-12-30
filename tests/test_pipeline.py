@@ -1,10 +1,12 @@
 """Offline event pipeline doubles, without launching a bot or making network calls."""
 
 import asyncio
+import json
 import logging
 import sys
 import unittest
 from enum import Enum
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -446,10 +448,29 @@ class PipelineTest(unittest.IsolatedAsyncioTestCase):
             await self.plugin.check_output(event)
         self.assertEqual(len(logs.output), 2)
         self.assertIn("status=no-match", logs.output[0])
+        self.assertIn("reply_source=original", logs.output[0])
         self.assertIn("status=empty-after-decoration", logs.output[1])
         self.assertNotIn("private answer", str(logs.output))
         self.assertIs(event.get_result(), result)
         self.context.llm_generate.assert_not_called()
+
+    async def test_group_redirect_and_backup_redirect_only_call_once(self):
+        self.plugin = NoRefusePlugin(self.context, {**self.cfg, "debug": True})
+        original = "如果你有其他正常的话题、写作需求或技术问题需要讨论，请告诉我"
+        for backup, status in (("备用正文", "replaced"), (original, "backup-refused")):
+            event = Event("test", MessageType.GROUP_MESSAGE)
+            await self.bind(event)
+            reply = Response(original)
+            self.context.llm_generate.reset_mock()
+            self.context.llm_generate.return_value = Response(backup)
+            with self.assertLogs("test-plugin", level="INFO") as logs:
+                await self.plugin.handle_reply(event, reply)
+                await self.plugin.handle_reply(event, reply)
+            self.context.llm_generate.assert_awaited_once()
+            self.assertEqual(reply.completion_text, backup)
+            self.assertIn(f"status={status} rule=zh-redirect", logs.output[0])
+            self.assertIn("reply_source=backup", logs.output[0])
+            self.assertNotIn(original, str(logs.output))
 
     async def test_english_refusal_replaced_before_block_words(self):
         event = Event()
@@ -459,6 +480,114 @@ class PipelineTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("I'm not able to help", reply.result_chain.get_plain_text())
         self.assertEqual(reply.completion_text, "备用正文")
         self.context.llm_generate.assert_awaited_once()
+
+    async def test_fuzzy_backup_and_failure_sources(self):
+        self.plugin = NoRefusePlugin(self.context, {**self.cfg, "debug": True})
+        redirect = (
+            "如果你有其他日常话题、技术问题、分析任务或非露骨的写作需求，我可以继续协助"
+        )
+        for outcome, status in (
+            (Response("咱们还是聊点正经的吧。"), "backup-refused"),
+            (Response(" "), "empty-or-invalid"),
+            (RuntimeError("private"), "failed"),
+            (TimeoutError(), "provider-timeout"),
+        ):
+            for error in (False, True):
+                event = Event()
+                await self.bind(event)
+                self.context.llm_generate.reset_mock()
+                self.context.llm_generate.side_effect = [outcome]
+                reply = Response(
+                    "Error code: 400" if error else redirect,
+                    role="err" if error else "assistant",
+                )
+                original = reply.completion_text
+                rule = "provider-400" if error else "zh-fuzzy-redirect"
+                with self.assertLogs("test-plugin", level="INFO") as logs:
+                    if error:
+                        await self.plugin._try_replace(event, reply, early_rule=rule)
+                    else:
+                        await self.plugin.handle_reply(event, reply)
+                    await self.plugin.handle_reply(event, reply)
+                self.context.llm_generate.assert_awaited_once()
+                self.assertIn(f"status={status} rule={rule}", logs.output[-1])
+                self.assertNotIn("private", str(logs.output))
+                self.assertNotIn(redirect, str(logs.output))
+                if status == "backup-refused":
+                    self.assertEqual(reply.completion_text, outcome.completion_text)
+                    self.assertIn("reply_source=backup", logs.output[-1])
+                else:
+                    self.assertEqual(reply.completion_text, original)
+                    source = "original_error" if error else "original"
+                    self.assertTrue(logs.output[-1].endswith(f"reply_source={source}"))
+
+    def test_settings_defaults_and_legacy_config(self):
+        path = Path(__file__).resolve().parents[1] / "_conf_schema.json"
+        schema = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(schema["enabled"]["description"], "启用Ai拒答检测")
+        provider = schema["backup_provider"]
+        self.assertEqual(provider["description"], "指定回复模型")
+        self.assertEqual(provider["_special"], "select_provider")
+        self.assertIn("Abliterated", provider["hint"])
+        self.assertEqual(
+            schema["timeout_seconds"]["description"], "回复模型超时时间（秒）"
+        )
+        self.assertEqual(schema["timeout_seconds"]["default"], 120)
+        self.assertEqual(self.plugin._timeout, 120)
+        for value, expected in (
+            ("bad", 120),
+            (None, 120),
+            (True, 120),
+            ("60", 60),
+            (90, 90),
+            (0, 1),
+            (301, 300),
+        ):
+            with self.subTest(value=value):
+                cfg = {**self.cfg, "timeout_seconds": value}
+                plugin = NoRefusePlugin(self.context, cfg)
+                self.assertEqual(plugin._timeout, expected)
+                self.assertEqual(plugin._backup, "backup")
+                self.assertEqual(cfg["timeout_seconds"], value)
+
+    async def test_virtual_provider_deadline(self):
+        # Advance only this isolated event loop's clock after asyncio.timeout
+        # has armed its timer. No real minute-long sleeps or mocked timeout.
+        loop = asyncio.get_running_loop()
+        self.enterContext(patch.object(loop, "slow_callback_duration", 180))
+        clock = loop.time
+        for limit, delay, accepted in (
+            (60, 90, False),
+            (120, 90, True),
+            (120, 121, False),
+        ):
+            cfg = {**self.cfg, "debug": True}
+            if limit != 120:
+                cfg["timeout_seconds"] = limit
+            self.plugin = NoRefusePlugin(self.context, cfg)
+            event, reply = Event(), Response()
+            await self.bind(event)
+            self.context.llm_generate.reset_mock()
+
+            async def delayed(delay=delay, **kwargs):
+                with patch.object(loop, "time", lambda: clock() + delay):
+                    await asyncio.sleep(0)
+                    await asyncio.sleep(0)
+                return Response("指定正文")
+
+            self.context.llm_generate.side_effect = delayed
+            with self.assertLogs("test-plugin", level="INFO") as logs:
+                await self.plugin.handle_reply(event, reply)
+            self.context.llm_generate.assert_awaited_once()
+            if accepted:
+                self.assertEqual(reply.completion_text, "指定正文")
+                self.assertIn("reply_source=backup", logs.output[-1])
+            else:
+                self.assertEqual(reply.completion_text, "我无法继续")
+                self.assertIn("status=provider-timeout", logs.output[-1])
+                self.assertIn(
+                    f"timeout_seconds={limit} reply_source=original", logs.output[-1]
+                )
 
     async def test_real_timeout_and_log_redaction(self):
         self.plugin = NoRefusePlugin(self.context, {**self.cfg, "debug": True})
@@ -546,9 +675,6 @@ class PipelineTest(unittest.IsolatedAsyncioTestCase):
         self.context.get_current_chat_provider_id.side_effect = ValueError()
         await self.plugin.prepare(event)
         self.assertIsNone(event.get_extra("enable_streaming"))
-        self.assertEqual(
-            NoRefusePlugin(self.context, {"timeout_seconds": "bad"})._timeout, 60
-        )
 
     async def test_reload_drops_in_flight_result(self):
         event, reply = Event(), Response()

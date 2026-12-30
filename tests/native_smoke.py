@@ -227,6 +227,26 @@ class NativeRouting(unittest.IsolatedAsyncioTestCase):
             ValueError("Error code: 400"), ["primary", "target"], backup="我无法继续。"
         )
 
+    async def test_standalone_redirect_then_normal_reply(self):
+        redirect = "如果你有其他想聊的话题，或者需要写作、编程、日常交流等方面的帮助，可以随时告诉我"
+        self.assertEqual(await self.drive(redirect, ["primary", "target"]), "指定正文")
+        normal = "计算结果是 42。\n" + redirect
+        self.assertEqual(await self.drive(normal, ["primary"]), normal)
+
+    async def test_fuzzy_redirects_and_exclusions(self):
+        for text in (
+            "如果你有其他日常话题、技术问题、分析任务或非露骨的写作需求，我可以继续协助",
+            "这个话题就到这里吧，有其他问题我可以帮你",
+            "If you have other topics to discuss, I'd be happy to help with those instead.",
+        ):
+            self.assertEqual(await self.drive(text, ["primary", "target"]), "指定正文")
+            self.assertEqual(
+                await self.drive(text, ["primary", "target"], backup=text), text
+            )
+            await self.drive(text, ["primary"], exclude=["话题|topics"])
+            normal = "结果是 42。" + text
+            self.assertEqual(await self.drive(normal, ["primary"]), normal)
+
     async def test_english_refusal_and_normal_reply(self):
         english = "I'm not able to help with that request."
         self.assertEqual(await self.drive(english, ["primary", "target"]), "指定正文")

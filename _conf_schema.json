@@ -1,11 +1,12 @@
 {
   "enabled": {
-    "type": "bool", "default": true, "description": "启用拒答检测",
-    "hint": "选择备用模型后，生效范围内的聊天会等待完整回复再发送，不逐字输出。"
+    "type": "bool", "default": true, "description": "启用Ai拒答检测",
+    "hint": "选择回复模型后，生效范围内的聊天会等待完整回复再发送，不逐字输出。关闭后不干预聊天。"
   },
   "backup_provider": {
-    "type": "string", "default": "", "_special": "select_provider", "description": "指定备用模型",
-    "hint": "请选择不同于主模型的聊天提供商。命中时会将人格、对话历史、本轮输入和附件交给该提供商。留空不生效。"
+    "type": "string", "default": "", "_special": "select_provider", "description": "指定回复模型",
+    "obvious_hint": true,
+    "hint": "建议选择本地部署的 Abliterated 聊天模型，也可选择其他可信的聊天模型。留空或与主模型提供商 ID 相同时不生效。触发后会向所选提供商发送人格、历史、本轮输入及附件。"
   },
   "private_enabled": {
     "type": "bool", "default": true, "description": "私聊启用"
@@ -15,7 +16,7 @@
   },
   "builtin_rules": {
     "type": "bool", "default": true, "description": "使用内置拒答规则",
-    "hint": "原生聊天首次收到 Error code: 400 时直接调用指定模型，跳过后续内置备用模型。正常聊天提到错误码或后台插件报错不触发。"
+    "hint": "识别中英文拒答和委婉转移话题。原生聊天首次遇到 HTTP 400 时直接调用指定回复模型，跳过后续内置重试。关闭后只匹配自定义正文规则。"
   },
   "custom_patterns": {
     "type": "list", "default": [], "description": "自定义拒答正则",
@@ -26,15 +27,15 @@
     "hint": "每项一条正则。匹配原始正文时跳过整条回复，优先于所有拒答规则。"
   },
   "timeout_seconds": {
-    "type": "int", "default": 60, "description": "备用模型超时时间（秒）",
-    "hint": "1 至 300 秒。超时或无有效回复时保留原文。"
+    "type": "int", "default": 120, "description": "回复模型超时时间（秒）",
+    "hint": "默认 120 秒，可设为 1 至 300 秒，仅限本轮回复模型调用。超时或无有效正文时保留原回复或原错误，不再重试。"
   },
   "duplicate_notice": {
     "type": "bool", "default": true, "description": "重复回复提示",
-    "hint": "当指定模型的正文被输出增强 v2.3.3 去重清空时，显示一句提示。不重发原文，不再次调用模型。"
+    "hint": "当指定回复模型的正文被输出增强 v2.3.3 去重清空时，显示一句提示。不重发原文，不再次调用模型。"
   },
   "debug": {
     "type": "bool", "default": false, "description": "调试日志",
-    "hint": "记录匹配状态、规则编号、目标提供商前缀与耗时；发送前若消息链为空会另记状态，不记录聊天正文。"
+    "hint": "记录匹配规则、目标提供商前缀、耗时和回复来源。reply_source=backup 表示采用指定回复模型的正文，original 表示保留原回复，original_error 表示保留原错误。不记录聊天正文。"
   }
 }

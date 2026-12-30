@@ -17,6 +17,8 @@ from .fallback import assistant_text, generate_once, model_match, replace_text
 from .output_guard import is_duplicate, is_empty_block
 from .turn_router import bind_first_step
 
+_DEFAULT_TIMEOUT_SECONDS = 120
+
 _KEY = "astrbot_plugin_no_refuse.turn"
 
 
@@ -57,9 +59,12 @@ class NoRefusePlugin(Star):
         backup = cfg.get("backup_provider", "")
         self._backup = backup.strip() if isinstance(backup, str) else ""
         try:
-            self._timeout = max(1, min(300, int(cfg.get("timeout_seconds", 60))))
+            timeout = cfg.get("timeout_seconds", _DEFAULT_TIMEOUT_SECONDS)
+            if isinstance(timeout, bool):
+                timeout = _DEFAULT_TIMEOUT_SECONDS
+            self._timeout = max(1, min(300, int(timeout)))
         except (TypeError, ValueError, OverflowError):
-            self._timeout = 60
+            self._timeout = _DEFAULT_TIMEOUT_SECONDS
         self._detector = RefusalDetector(
             cfg.get("builtin_rules", True) is True,
             cfg.get("custom_patterns", []),
@@ -203,7 +208,7 @@ class NoRefusePlugin(Star):
                     self._detector.match, reply.completion_text, provider_error=True
                 )
             except TimeoutError:
-                self._log("rule-timeout")
+                self._log("rule-timeout", detail=" reply_source=original_error")
                 return None
             if (
                 not rule
@@ -268,6 +273,11 @@ class NoRefusePlugin(Star):
             return
         rule = early_rule
         start = monotonic()
+        retained = (
+            " reply_source=original_error"
+            if response.role == "err"
+            else " reply_source=original"
+        )
         try:
             original = (
                 response.completion_text
@@ -275,14 +285,14 @@ class NoRefusePlugin(Star):
                 else assistant_text(response)
             )
             if not original:
-                self._log("no-plain-reply")
+                self._log("no-plain-reply", detail=retained)
                 return
             state.checked_text = True
             rule = rule or await asyncio.to_thread(
                 self._detector.match, original, provider_error=failed_run is not None
             )
             if not rule:
-                self._log("no-match", elapsed=monotonic() - start)
+                self._log("no-match", elapsed=monotonic() - start, detail=retained)
                 return
             if not self._enabled or _interrupted(event):
                 return
@@ -291,7 +301,7 @@ class NoRefusePlugin(Star):
             )
             text = assistant_text(backup)
             if not text:
-                self._log("empty-or-invalid", rule, monotonic() - start)
+                self._log("empty-or-invalid", rule, monotonic() - start, retained)
                 return
             if self._backup_detector.active and (self._debug or self._duplicate_notice):
                 try:
@@ -329,7 +339,10 @@ class NoRefusePlugin(Star):
             detail = ""
             if self._debug:
                 source = "compacted" if state.compacted is not None else "request"
-                detail = f" model_match={model_match(backup, state.expected_model)} history={source}"
+                detail = (
+                    f" model_match={model_match(backup, state.expected_model)}"
+                    f" history={source} reply_source=backup"
+                )
             self._log(
                 "backup-refused" if state.backup_refusal else "replaced",
                 rule,
@@ -337,14 +350,16 @@ class NoRefusePlugin(Star):
                 detail,
             )
         except TimeoutError:
+            limit = f" timeout_seconds={self._timeout}" if rule else ""
             self._log(
                 "provider-timeout" if rule else "rule-timeout",
                 rule or "-",
                 monotonic() - start,
+                limit + retained,
             )
         except Exception:  # noqa: BLE001 - retain the original reply on any adapter error
             # Provider exceptions may contain authorization headers or user text.
-            self._log("failed", rule or "-", monotonic() - start)
+            self._log("failed", rule or "-", monotonic() - start, retained)
 
     @filter.on_agent_done(priority=10000)
     async def sync_history(
